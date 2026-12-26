@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Шахматы Онлайн</title>
+    <link rel="stylesheet" href="https://unpkg.com">
+    <style>
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+            margin: 0;
+            background: #eef1f5;
+            color: #2c3e50;
+        }
+        h1 { margin: 10px 0; font-size: 26px; }
+        #status {
+            font-size: 18px;
+            font-weight: 600;
+            margin-bottom: 15px;
+            padding: 8px 16px;
+            background: #ffffff;
+            border-radius: 8px;
+            box-shadow: 0 2px 6px rgba(0,0,0,0.08);
+        }
+        #board {
+            width: 420px;
+            max-width: 92vw;
+            margin-bottom: 20px;
+            box-shadow: 0 6px 18px rgba(0,0,0,0.15);
+        }
+        .controls {
+            display: flex;
+            gap: 10px;
+            flex-wrap: wrap;
+            justify-content: center;
+        }
+        button, select {
+            padding: 10px 16px;
+            font-size: 15px;
+            border-radius: 6px;
+            border: 1px solid #cbd5e1;
+            background: #ffffff;
+            cursor: pointer;
+            font-weight: 500;
+        }
+        button {
+            background: #2c3e50;
+            color: #ffffff;
+            border: none;
+        }
+        button:hover { background: #34495e; }
+    </style>
+</head>
+<body>
+    <h1>Шахматы</h1>
+    <div id="status">Ход: Белых</div>
+    <div id="board"></div>
+
+    <div class="controls">
+        <select id="mode" onchange="resetGame()">
+            <option value="bot">Игра против бота</option>
+            <option value="pvp">Вдвоем на одном экране</option>
+        </select>
+        <button onclick="resetGame()">Новая игра</button>
+    </div>
+
+    <script src="https://jquery.com"></script>
+    <script src="https://unpkg.com"></script>
+    <script src="https://cloudflare.com"></script>
+    <script>
+        var board = null;
+        var game = new Chess();
+        var statusEl = document.getElementById('status');
+        var modeEl = document.getElementById('mode');
+
+        function onDragStart(source, piece) {
+            if (game.game_over()) return false;
+            if (modeEl.value === 'bot' && piece.search(/^b/) !== -1) return false;
+            if ((game.turn() === 'w' && piece.search(/^b/) !== -1) ||
+                (game.turn() === 'b' && piece.search(/^w/) !== -1)) {
+                return false;
+            }
+        }
+
+        function makeBotMove() {
+            var moves = game.moves();
+            if (moves.length === 0) return;
+
+            var captures = moves.filter(m => m.includes('x'));
+            var chosen = captures.length > 0
+                ? captures[Math.floor(Math.random() * captures.length)]
+                : moves[Math.floor(Math.random() * moves.length)];
+
+            game.move(chosen);
+            board.position(game.fen());
+            updateStatus();
+        }
+
+        function onDrop(source, target) {
+            var move = game.move({
+                from: source,
+                to: target,
+                promotion: 'q'
+            });
+
+            if (move === null) return 'snapback';
+
+            updateStatus();
+
+            if (modeEl.value === 'bot' && !game.game_over()) {
+                window.setTimeout(makeBotMove, 250);
+            }
+        }
+
+        function onSnapEnd() {
+            board.position(game.fen());
+        }
+
+        function updateStatus() {
+            var status = '';
+            var moveColor = game.turn() === 'w' ? 'Белых' : 'Черных';
+
+            if (game.in_checkmate()) {
+                status = 'Мат! Победили ' + (game.turn() === 'w' ? 'Черные' : 'Белые');
+            } else if (game.in_draw()) {
+                status = 'Ничья!';
+            } else {
+                status = 'Ход: ' + moveColor;
+                if (game.in_check()) {
+                    status += ' (Шах!)';
+                }
+            }
+            statusEl.innerText = status;
+        }
+
+        function resetGame() {
+            game.reset();
+            board.start();
+            updateStatus();
+        }
+
+        board = Chessboard('board', {
+            draggable: true,
+            position: 'start',
+            pieceTheme: 'https://chessboardjs.com{piece}.png',
+            onDragStart: onDragStart,
+            onDrop: onDrop,
+            onSnapEnd: onSnapEnd
+        });
+
+        updateStatus();
+    </script>
+</body>
+</html>

@@ -265,103 +265,102 @@
                                 if (isKingInCheck(board, color)) continue;
                                 const midCol = m.castle === 'K' ? 5 : 3;
                                 const midBoard = applyMoveToBoard(board, { from: m.from, to: [m.from[0], midCol] });
-                                if (isKingInCheck(midBoard, color)) continue;
-                                }
-                                const nextBoard = applyMoveToBoard(board, m);
-                                if (!isKingInCheck(nextBoard, color)) {
-                                all.push(m);
-                                }
-                                }
-                                }
-                                }
-                                }
-                                return all;
-                                }
-                                function executeMove(move) {
-                                const [fr, fc] = move.from;
-                                const [tr, tc] = move.to;
-                                const p = board[fr][fc];
-                                if (p === 'K') { castling.K = false; castling.Q = false; }
-                                if (p === 'k') { castling.k = false; castling.q = false; }
-                                if (p === 'R' && fr === 7 && fc === 0) castling.Q = false;
-                                if (p === 'R' && fr === 7 && fc === 7) castling.K = false;
-                                if (p === 'r' && fr === 0 && fc === 0) castling.q = false;
-                                if (p === 'r' && fr === 0 && fc === 7) castling.k = false;
-                                enPassant = move.doublePush ? [(fr + tr) / 2, fc] : null;
-                                board = applyMoveToBoard(board, move);
-                                turn = turn === 'w' ? 'b' : 'w';
-                                selected = null;
-                                validMoves = [];
-                                updateStatus();
-                                render();
-                                }
-                                function makeBotMove() {
-                                if (gameOver || turn !== 'b') return;
-                                const moves = getLegalMoves('b');
-                                if (moves.length === 0) return;
-                                const captures = moves.filter(m => board[m.to[0]][m.to[1]] !== null || m.isEnPassant);
-                                const chosen = captures.length > 0
-                                ? captures[Math.floor(Math.random() * captures.length)]
-                                : moves[Math.floor(Math.random() * moves.length)];
-                                executeMove(chosen);
-                                }
-                                function updateStatus() {
-                                const legal = getLegalMoves(turn);
-                                const inCheck = isKingInCheck(board, turn);
-                                const colorName = turn === 'w' ? 'Белых' : 'Черных';
-                                if (legal.length === 0) {
-                                gameOver = true;
-                                if (inCheck) {
-                                statusEl.innerText = 'Мат! Победили ' + (turn === 'w' ? 'Черные' : 'Белые');
-                                } else {
-                                statusEl.innerText = 'Пат! Ничья';
-                                }
-                                } else {
-                                statusEl.innerText = 'Ход: ' + colorName + (inCheck ? ' (Шах!)' : '');
-                                }
-                                }
-                                function onSquareClick(r, c) {
-                                if (gameOver) return;
-                                if (modeEl.value === 'bot' && turn === 'b') return;
-                                const move = validMoves.find(m => m.to[0] === r && m.to[1] === c);
-                                if (move) {
-                                executeMove(move);
-                                if (modeEl.value === 'bot' && !gameOver) {
-                                setTimeout(makeBotMove, 250);
-                                }
-                                return;
-                                }
-                                if (isOwn(board[r][c], turn)) {
-                                selected = [r, c];
-                                validMoves = getLegalMoves(turn).filter(m => m.from[0] === r && m.from[1] === c);
-                                } else {
-                                selected = null;
-                                validMoves = [];
-                                }
-                                render();
-                                }
-                                function render() {
-                                boardEl.innerHTML = '';
-                                for (let r = 0; r < 8; r++) {
-                                for (let c = 0; c < 8; c++) {
-                                const sq = document.createElement('div');
-                                sq.className = 'square ' + ((r + c) % 2 === 0 ? 'light' : 'dark');
-                                if (selected && selected[0] === r && selected[1] === c) sq.classList.add('selected');
-                                if (validMoves.some(m => m.to[0] === r && m.to[1] === c)) sq.classList.add('hint');
-                                const p = board[r][c];
-                                if (p) {
-                                const span = document.createElement('span');
-                                span.className = isWhite(p) ? 'piece-w' : 'piece-b';
-                                span.innerText = PIECES[p];
-                                sq.appendChild(span);
-                                }
-                                sq.onclick = () => onSquareClick(r, c);
-                                boardEl.appendChild(sq);
-                                }
-                                }
-                                }
-                                function resetGame() {
-                                initBoard();
-                                }
-                                initBoard();
-
+if (isKingInCheck(midBoard, color)) continue;
+}
+const nextBoard = applyMoveToBoard(board, m);
+if (!isKingInCheck(nextBoard, color)) {
+all.push(m);
+}
+}
+}
+}
+}
+return all;
+}
+function executeMove(move) {
+const [fr, fc] = move.from;
+const [tr, tc] = move.to;
+const p = board[fr][fc];
+if (p === 'K') { castling.K = false; castling.Q = false; }
+if (p === 'k') { castling.k = false; castling.q = false; }
+if (p === 'R' && fr === 7 && fc === 0) castling.Q = false;
+if (p === 'R' && fr === 7 && fc === 7) castling.K = false;
+if (p === 'r' && fr === 0 && fc === 0) castling.q = false;
+if (p === 'r' && fr === 0 && fc === 7) castling.k = false;
+enPassant = move.doublePush ? [(fr + tr) / 2, fc] : null;
+board = applyMoveToBoard(board, move);
+turn = turn === 'w' ? 'b' : 'w';
+selected = null;
+validMoves = [];
+updateStatus();
+render();
+}
+function makeBotMove() {
+if (gameOver || turn !== 'b') return;
+const moves = getLegalMoves('b');
+if (moves.length === 0) return;
+const captures = moves.filter(m => board[m.to[0]][m.to[1]] !== null || m.isEnPassant);
+const chosen = captures.length > 0
+? captures[Math.floor(Math.random() * captures.length)]
+: moves[Math.floor(Math.random() * moves.length)];
+executeMove(chosen);
+}
+function updateStatus() {
+const legal = getLegalMoves(turn);
+const inCheck = isKingInCheck(board, turn);
+const colorName = turn === 'w' ? 'Белых' : 'Черных';
+if (legal.length === 0) {
+gameOver = true;
+if (inCheck) {
+statusEl.innerText = 'Мат! Победили ' + (turn === 'w' ? 'Черные' : 'Белые');
+} else {
+statusEl.innerText = 'Пат! Ничья';
+}
+} else {
+statusEl.innerText = 'Ход: ' + colorName + (inCheck ? ' (Шах!)' : '');
+}
+}
+function onSquareClick(r, c) {
+if (gameOver) return;
+if (modeEl.value === 'bot' && turn === 'b') return;
+const move = validMoves.find(m => m.to[0] === r && m.to[1] === c);
+if (move) {
+executeMove(move);
+if (modeEl.value === 'bot' && !gameOver) {
+setTimeout(makeBotMove, 250);
+}
+return;
+}
+if (isOwn(board[r][c], turn)) {
+selected = [r, c];
+validMoves = getLegalMoves(turn).filter(m => m.from[0] === r && m.from[1] === c);
+} else {
+selected = null;
+validMoves = [];
+}
+render();
+}
+function render() {
+boardEl.innerHTML = '';
+for (let r = 0; r < 8; r++) {
+for (let c = 0; c < 8; c++) {
+const sq = document.createElement('div');
+sq.className = 'square ' + ((r + c) % 2 === 0 ? 'light' : 'dark');
+if (selected && selected[0] === r && selected[1] === c) sq.classList.add('selected');
+if (validMoves.some(m => m.to[0] === r && m.to[1] === c)) sq.classList.add('hint');
+const p = board[r][c];
+if (p) {
+const span = document.createElement('span');
+span.className = isWhite(p) ? 'piece-w' : 'piece-b';
+span.innerText = PIECES[p];
+sq.appendChild(span);
+}
+sq.onclick = () => onSquareClick(r, c);
+boardEl.appendChild(sq);
+}
+}
+}
+function resetGame() {
+initBoard();
+}
+initBoard();

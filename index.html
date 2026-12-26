@@ -4,7 +4,6 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Шахматы Онлайн</title>
-    <link rel="stylesheet" href="https://unpkg.com">
     <style>
         body {
             font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
@@ -16,23 +15,54 @@
             margin: 0;
             background: #eef1f5;
             color: #2c3e50;
+            user-select: none;
         }
         h1 { margin: 10px 0; font-size: 26px; }
         #status {
             font-size: 18px;
             font-weight: 600;
             margin-bottom: 15px;
-            padding: 8px 16px;
+            padding: 8px 18px;
             background: #ffffff;
             border-radius: 8px;
             box-shadow: 0 2px 6px rgba(0,0,0,0.08);
         }
         #board {
-            width: 420px;
-            max-width: 92vw;
+            display: grid;
+            grid-template-columns: repeat(8, 52px);
+            grid-template-rows: repeat(8, 52px);
+            border: 4px solid #2c3e50;
+            border-radius: 4px;
+            box-shadow: 0 6px 18px rgba(0,0,0,0.18);
             margin-bottom: 20px;
-            box-shadow: 0 6px 18px rgba(0,0,0,0.15);
         }
+        @media (max-width: 450px) {
+            #board {
+                grid-template-columns: repeat(8, 11vw);
+                grid-template-rows: repeat(8, 11vw);
+            }
+        }
+        .square {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 38px;
+            cursor: pointer;
+            position: relative;
+        }
+        .light { background: #f0d9b5; }
+        .dark { background: #b58863; }
+        .selected { background: #f6f669 !important; }
+        .hint::after {
+            content: "";
+            width: 14px;
+            height: 14px;
+            background: rgba(0, 0, 0, 0.22);
+            border-radius: 50%;
+            position: absolute;
+        }
+        .piece-w { color: #ffffff; text-shadow: 0 0 2px #000, 0 1px 3px rgba(0,0,0,0.7); }
+        .piece-b { color: #1a1a1a; text-shadow: 0 1px 1px rgba(255,255,255,0.4); }
         .controls {
             display: flex;
             gap: 10px;
@@ -69,91 +99,269 @@
         <button onclick="resetGame()">Новая игра</button>
     </div>
 
-    <script src="https://jquery.com"></script>
-    <script src="https://unpkg.com"></script>
-    <script src="https://cloudflare.com"></script>
     <script>
-        var board = null;
-        var game = new Chess();
-        var statusEl = document.getElementById('status');
-        var modeEl = document.getElementById('mode');
+        const PIECES = {
+            K: '♔', Q: '♕', R: '♖', B: '♗', N: '♘', P: '♙',
+            k: '♚', q: '♛', r: '♜', b: '♝', n: '♞', p: '♟'
+        };
 
-        function onDragStart(source, piece) {
-            if (game.game_over()) return false;
-            if (modeEl.value === 'bot' && piece.search(/^b/) !== -1) return false;
-            if ((game.turn() === 'w' && piece.search(/^b/) !== -1) ||
-                (game.turn() === 'b' && piece.search(/^w/) !== -1)) {
-                return false;
-            }
-        }
+        let board = [];
+        let turn = 'w';
+        let selected = null;
+        let validMoves = [];
+        let gameOver = false;
+        let castling = { K: true, Q: true, k: true, q: true };
+        let enPassant = null;
 
-        function makeBotMove() {
-            var moves = game.moves();
-            if (moves.length === 0) return;
+        const boardEl = document.getElementById('board');
+        const statusEl = document.getElementById('status');
+        const modeEl = document.getElementById('mode');
 
-            var captures = moves.filter(m => m.includes('x'));
-            var chosen = captures.length > 0
-                ? captures[Math.floor(Math.random() * captures.length)]
-                : moves[Math.floor(Math.random() * moves.length)];
-
-            game.move(chosen);
-            board.position(game.fen());
+        function initBoard() {
+            const start = [
+                'rnbqkbnr',
+                'pppppppp',
+                '........',
+                '........',
+                '........',
+                '........',
+                'PPPPPPPP',
+                'RNBQKBNR'
+            ];
+            board = start.map(row => row.split('').map(c => c === '.' ? null : c));
+            turn = 'w';
+            selected = null;
+            validMoves = [];
+            gameOver = false;
+            castling = { K: true, Q: true, k: true, q: true };
+            enPassant = null;
             updateStatus();
+            render();
         }
 
-        function onDrop(source, target) {
-            var move = game.move({
-                from: source,
-                to: target,
-                promotion: 'q'
-            });
+        function isWhite(p) { return p && p === p.toUpperCase(); }
+        function isBlack(p) { return p && p === p.toLowerCase(); }
+        function isOwn(p, color) { return color === 'w' ? isWhite(p) : isBlack(p); }
+        function isEnemy(p, color) { return color === 'w' ? isBlack(p) : isWhite(p); }
+        function inBounds(r, c) { return r >= 0 && r < 8 && c >= 0 && c < 8; }
 
-            if (move === null) return 'snapback';
+        function cloneBoard(b) { return b.map(row => [...row]); }
 
-            updateStatus();
+        function getPseudoMoves(b, r, c, castleState, epTarget) {
+            const p = b[r][c];
+            if (!p) return [];
+            const color = isWhite(p) ? 'w' : 'b';
+            const type = p.toLowerCase();
+            const moves = [];
 
-            if (modeEl.value === 'bot' && !game.game_over()) {
-                window.setTimeout(makeBotMove, 250);
-            }
-        }
+            const add = (tr, tc, extra = {}) => {
+                if (!inBounds(tr, tc)) return false;
+                const target = b[tr][tc];
+                if (isOwn(target, color)) return false;
+                moves.push({ from: [r, c], to: [tr, tc], ...extra });
+                return !target;
+            };
 
-        function onSnapEnd() {
-            board.position(game.fen());
-        }
-
-        function updateStatus() {
-            var status = '';
-            var moveColor = game.turn() === 'w' ? 'Белых' : 'Черных';
-
-            if (game.in_checkmate()) {
-                status = 'Мат! Победили ' + (game.turn() === 'w' ? 'Черные' : 'Белые');
-            } else if (game.in_draw()) {
-                status = 'Ничья!';
+            if (type === 'p') {
+                const dir = color === 'w' ? -1 : 1;
+                const startRow = color === 'w' ? 6 : 1;
+                if (inBounds(r + dir, c) && !b[r + dir][c]) {
+                    moves.push({ from: [r, c], to: [r + dir, c] });
+                    if (r === startRow && !b[r + 2 * dir][c]) {
+                        moves.push({ from: [r, c], to: [r + 2 * dir, c], doublePush: true });
+                    }
+                }
+                for (let dc of [-1, 1]) {
+                    const tr = r + dir, tc = c + dc;
+                    if (inBounds(tr, tc)) {
+                        if (isEnemy(b[tr][tc], color)) {
+                            moves.push({ from: [r, c], to: [tr, tc] });
+                        } else if (epTarget && epTarget[0] === tr && epTarget[1] === tc) {
+                            moves.push({ from: [r, c], to: [tr, tc], isEnPassant: true });
+                        }
+                    }
+                }
+            } else if (type === 'n') {
+                for (let [dr, dc] of [[-2,-1],[-2,1],[-1,-2],[-1,2],[1,-2],[1,2],[2,-1],[2,1]]) {
+                    add(r + dr, c + dc);
+                }
+            } else if (type === 'k') {
+                for (let dr = -1; dr <= 1; dr++) {
+                    for (let dc = -1; dc <= 1; dc++) {
+                        if (dr !== 0 || dc !== 0) add(r + dr, c + dc);
+                    }
+                }
+                const row = color === 'w' ? 7 : 0;
+                if (r === row && c === 4) {
+                    if ((color === 'w' ? castleState.K : castleState.k) && !b[row][5] && !b[row][6]) {
+                        moves.push({ from: [r, c], to: [row, 6], castle: 'K' });
+                    }
+                    if ((color === 'w' ? castleState.Q : castleState.q) && !b[row][3] && !b[row][2] && !b[row][1]) {
+                        moves.push({ from: [r, c], to: [row, 2], castle: 'Q' });
+                    }
+                }
             } else {
-                status = 'Ход: ' + moveColor;
-                if (game.in_check()) {
-                    status += ' (Шах!)';
+                const dirs = [];
+                if (type === 'r' || type === 'q') dirs.push([-1,0],[1,0],[0,-1],[0,1]);
+                if (type === 'b' || type === 'q') dirs.push([-1,-1],[-1,1],[1,-1],[1,1]);
+                for (let [dr, dc] of dirs) {
+                    let tr = r + dr, tc = c + dc;
+                    while (add(tr, tc)) { tr += dr; tc += dc; }
                 }
             }
-            statusEl.innerText = status;
+            return moves;
         }
 
-        function resetGame() {
-            game.reset();
-            board.start();
-            updateStatus();
+        function applyMoveToBoard(b, move) {
+            const nb = cloneBoard(b);
+            const [fr, fc] = move.from;
+            const [tr, tc] = move.to;
+            const p = nb[fr][fc];
+            nb[tr][tc] = p;
+            nb[fr][fc] = null;
+
+            if (move.isEnPassant) {
+                nb[fr][tc] = null;
+            }
+            if (move.castle === 'K') {
+                nb[tr][5] = nb[tr][7];
+                nb[tr][7] = null;
+            } else if (move.castle === 'Q') {
+                nb[tr][3] = nb[tr][0];
+                nb[tr][0] = null;
+            }
+            if (p === 'P' && tr === 0) nb[tr][tc] = 'Q';
+            if (p === 'p' && tr === 7) nb[tr][tc] = 'q';
+            return nb;
         }
 
-        board = Chessboard('board', {
-            draggable: true,
-            position: 'start',
-            pieceTheme: 'https://chessboardjs.com{piece}.png',
-            onDragStart: onDragStart,
-            onDrop: onDrop,
-            onSnapEnd: onSnapEnd
-        });
+        function isKingInCheck(b, color) {
+            let kr = -1, kc = -1;
+            const kingChar = color === 'w' ? 'K' : 'k';
+            for (let r = 0; r < 8; r++) {
+                for (let c = 0; c < 8; c++) {
+                    if (b[r][c] === kingChar) { kr = r; kc = c; }
+                }
+            }
+            const enemy = color === 'w' ? 'b' : 'w';
+            for (let r = 0; r < 8; r++) {
+                for (let c = 0; c < 8; c++) {
+                    if (isOwn(b[r][c], enemy)) {
+                        const moves = getPseudoMoves(b, r, c, {K:false,Q:false,k:false,q:false}, null);
+                        if (moves.some(m => m.to[0] === kr && m.to[1] === kc)) return true;
+                    }
+                }
+            }
+            return false;
+        }
 
-        updateStatus();
-    </script>
-</body>
-</html>
+        function getLegalMoves(color) {
+            const all = [];
+            for (let r = 0; r < 8; r++) {
+                for (let c = 0; c < 8; c++) {
+                    if (isOwn(board[r][c], color)) {
+                        const pseudo = getPseudoMoves(board, r, c, castling, enPassant);
+                        for (let m of pseudo) {
+                            if (m.castle) {
+                                if (isKingInCheck(board, color)) continue;
+                                const midCol = m.castle === 'K' ? 5 : 3;
+                                const midBoard = applyMoveToBoard(board, { from: m.from, to: [m.from[0], midCol] });
+                                if (isKingInCheck(midBoard, color)) continue;
+                                }
+                                const nextBoard = applyMoveToBoard(board, m);
+                                if (!isKingInCheck(nextBoard, color)) {
+                                all.push(m);
+                                }
+                                }
+                                }
+                                }
+                                }
+                                return all;
+                                }
+                                function executeMove(move) {
+                                const [fr, fc] = move.from;
+                                const [tr, tc] = move.to;
+                                const p = board[fr][fc];
+                                if (p === 'K') { castling.K = false; castling.Q = false; }
+                                if (p === 'k') { castling.k = false; castling.q = false; }
+                                if (p === 'R' && fr === 7 && fc === 0) castling.Q = false;
+                                if (p === 'R' && fr === 7 && fc === 7) castling.K = false;
+                                if (p === 'r' && fr === 0 && fc === 0) castling.q = false;
+                                if (p === 'r' && fr === 0 && fc === 7) castling.k = false;
+                                enPassant = move.doublePush ? [(fr + tr) / 2, fc] : null;
+                                board = applyMoveToBoard(board, move);
+                                turn = turn === 'w' ? 'b' : 'w';
+                                selected = null;
+                                validMoves = [];
+                                updateStatus();
+                                render();
+                                }
+                                function makeBotMove() {
+                                if (gameOver || turn !== 'b') return;
+                                const moves = getLegalMoves('b');
+                                if (moves.length === 0) return;
+                                const captures = moves.filter(m => board[m.to[0]][m.to[1]] !== null || m.isEnPassant);
+                                const chosen = captures.length > 0
+                                ? captures[Math.floor(Math.random() * captures.length)]
+                                : moves[Math.floor(Math.random() * moves.length)];
+                                executeMove(chosen);
+                                }
+                                function updateStatus() {
+                                const legal = getLegalMoves(turn);
+                                const inCheck = isKingInCheck(board, turn);
+                                const colorName = turn === 'w' ? 'Белых' : 'Черных';
+                                if (legal.length === 0) {
+                                gameOver = true;
+                                if (inCheck) {
+                                statusEl.innerText = 'Мат! Победили ' + (turn === 'w' ? 'Черные' : 'Белые');
+                                } else {
+                                statusEl.innerText = 'Пат! Ничья';
+                                }
+                                } else {
+                                statusEl.innerText = 'Ход: ' + colorName + (inCheck ? ' (Шах!)' : '');
+                                }
+                                }
+                                function onSquareClick(r, c) {
+                                if (gameOver) return;
+                                if (modeEl.value === 'bot' && turn === 'b') return;
+                                const move = validMoves.find(m => m.to[0] === r && m.to[1] === c);
+                                if (move) {
+                                executeMove(move);
+                                if (modeEl.value === 'bot' && !gameOver) {
+                                setTimeout(makeBotMove, 250);
+                                }
+                                return;
+                                }
+                                if (isOwn(board[r][c], turn)) {
+                                selected = [r, c];
+                                validMoves = getLegalMoves(turn).filter(m => m.from[0] === r && m.from[1] === c);
+                                } else {
+                                selected = null;
+                                validMoves = [];
+                                }
+                                render();
+                                }
+                                function render() {
+                                boardEl.innerHTML = '';
+                                for (let r = 0; r < 8; r++) {
+                                for (let c = 0; c < 8; c++) {
+                                const sq = document.createElement('div');
+                                sq.className = 'square ' + ((r + c) % 2 === 0 ? 'light' : 'dark');
+                                if (selected && selected[0] === r && selected[1] === c) sq.classList.add('selected');
+                                if (validMoves.some(m => m.to[0] === r && m.to[1] === c)) sq.classList.add('hint');
+                                const p = board[r][c];
+                                if (p) {
+                                const span = document.createElement('span');
+                                span.className = isWhite(p) ? 'piece-w' : 'piece-b';
+                                span.innerText = PIECES[p];
+                                sq.appendChild(span);
+                                }
+                                sq.onclick = () => onSquareClick(r, c);
+                                boardEl.appendChild(sq);
+                                }
+                                }
+                                }
+                                function resetGame() {
+                                initBoard();
+                                }
+                                initBoard();

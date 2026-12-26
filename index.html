@@ -144,7 +144,6 @@
         function isOwn(p, color) { return color === 'w' ? isWhite(p) : isBlack(p); }
         function isEnemy(p, color) { return color === 'w' ? isBlack(p) : isWhite(p); }
         function inBounds(r, c) { return r >= 0 && r < 8 && c >= 0 && c < 8; }
-
         function cloneBoard(b) { return b.map(row => [...row]); }
 
         function getPseudoMoves(b, r, c, castleState, epTarget) {
@@ -365,3 +364,4 @@
                                 initBoard();
                                 }
                                 initBoard();
+

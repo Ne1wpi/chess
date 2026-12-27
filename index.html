@@ -57,7 +57,6 @@ function pieceUrl(p) {
   const svg = `<svg xmlns="http://w3.org" viewBox="0 0 45 45"><g fill="${fill}" stroke="${stroke}" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">${SVG[p.toUpperCase()]}</g></svg>`;
   return 'data:image/svg+xml;utf8,' + encodeURIComponent(svg);
 }
-
 function resetGame() {
   B = new Array('rnbqkbnr','pppppppp','........','........','........','........','PPPPPPPP','RNBQKBNR')
       .map(r => r.split('').map(c => c === '.' ? null : c));
@@ -186,7 +185,9 @@ function draw() {
     if (B.at(r).at(c)) { const img = document.createElement('img'); img.className = 'piece'; img.src = pieceUrl(B.at(r).at(c)); d.appendChild(img); }
     d.onclick = () => clickSq(r, c);
     board.appendChild(d);
-    }
-    }
-    resetGame();
+  }
+}
+resetGame();
+</script>
+</body>
 </html>

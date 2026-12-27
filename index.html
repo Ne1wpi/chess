@@ -49,12 +49,11 @@ const SVG = {
 };
 const FILES = 'abcdefgh';
 let B, turn, sel, moves, over, ep, cas, lastMove;
-function pieceUrl(p) {
+function pieceSvg(p) {
   const w = p === p.toUpperCase();
   const fill = w ? '#ffffff' : '#1f1f1f';
   const stroke = w ? '#1f1f1f' : '#d8d8d8';
-  const svg = `<svg xmlns="http://w3.org" viewBox="0 0 45 45"><g fill="${fill}" stroke="${stroke}" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">${SVG[p.toUpperCase()]}</g></svg>`;
-  return 'data:image/svg+xml;utf8,' + encodeURIComponent(svg);
+  return `<svg class="piece" viewBox="0 0 45 45"><g fill="${fill}" stroke="${stroke}" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">${SVG[p.toUpperCase()]}</g></svg>`;
 }
 
 function resetGame() {
@@ -182,7 +181,7 @@ function draw() {
     d.className = 'sq ' + ((r+c)%2===0 ? 'l' : 'd') + (isLast ? ' last' : '') + (sel&&sel.r===r&&sel.c===c ? ' sel' : '') + (isHint ? (B.at(r).at(c) ? ' cap' : ' hint') : '');
     if (c === 0) { const cr = document.createElement('span'); cr.className = 'cr'; cr.innerText = 8 - r; d.appendChild(cr); }
     if (r === 7) { const cf = document.createElement('span'); cf.className = 'cf'; cf.innerText = FILES.charAt(c); d.appendChild(cf); }
-    if (B.at(r).at(c)) { const img = document.createElement('img'); img.className = 'piece'; img.src = pieceUrl(B.at(r).at(c)); d.appendChild(img); }
+    if (B.at(r).at(c)) { d.insertAdjacentHTML('beforeend', pieceSvg(B.at(r).at(c))); }
     d.onclick = () => clickSq(r, c);
     board.appendChild(d);
   }
